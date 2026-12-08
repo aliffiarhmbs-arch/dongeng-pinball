@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dongeng Pinball</title>
+<style>
+body{margin:0;background:#10131c;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+h1{font-size:20px;margin:10px}canvas{background:linear-gradient(#1b2340,#0d1020);border:2px solid #4f6bff;border-radius:12px;touch-action:none}
+.row{display:flex;gap:16px;margin:8px;font-size:15px}button{background:#4f6bff;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:16px}
+</style></head><body>
+<h1>Dongeng Pinball</h1>
+<div class="row"><span>Score: <b id="score">0</b></span><span>Balls: <b id="balls">3</b></span><span>Best: <b id="best">0</b></span></div>
+<canvas id="c" width="360" height="520"></canvas>
+<div class="row"><button id="launch">Launch</button><button id="reset">Reset</button></div>
+<p style="opacity:.75;font-size:13px">Keys: ← / → flippers · Space launch · Touch: tap left/right half</p>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');const W=360,H=520;
+let score=0,balls=3,best=+(localStorage.getItem('dp-best')||0);
+document.getElementById('best').textContent=best;
+const bumpers=[{x:110,y:140,r:22,c:'#ffcf5c',v:100},{x:250,y:140,r:22,c:'#ffcf5c',v:100},{x:180,y:220,r:26,c:'#ff7ab6',v:250},{x:80,y:300,r:16,c:'#7af0ff',v:50},{x:280,y:300,r:16,c:'#7af0ff',v:50}];
+let ball,lf=0,rf=0,keys={};
+function newBall(){ball={x:330,y:470,vx:0,vy:0,r:9,live:false};}
+function upd(){document.getElementById('score').textContent=score;document.getElementById('balls').textContent=balls;}
+function launch(){if(!ball.live&&balls>0){ball.live=true;ball.vy=-13-Math.random()*2;ball.vx=-1.2;}}
+function flipper(cx,cy,ang,len){return{x1:cx,y1:cy,x2:cx+Math.cos(ang)*len,y2:cy+Math.sin(ang)*len};}
+function segHit(b,s){const dx=s.x2-s.x1,dy=s.y2-s.y1,L2=dx*dx+dy*dy;let t=((b.x-s.x1)*dx+(b.y-s.y1)*dy)/L2;t=Math.max(0,Math.min(1,t));const px=s.x1+dx*t,py=s.y1+dy*t,d=Math.hypot(b.x-px,b.y-py);if(d<b.r+5){const nx=(b.x-px)/(d||1),ny=(b.y-py)/(d||1);b.x=px+nx*(b.r+5);b.y=py+ny*(b.r+5);const dot=b.vx*nx+b.vy*ny;b.vx-=2*dot*nx;b.vy-=2*dot*ny;b.vy-=4.5;}}
+function step(){
+ lf+= ((keys.ArrowLeft?-0.9:0.35)-lf)*0.45; rf+= ((keys.ArrowRight?Math.PI+0.9:Math.PI-0.35)-rf)*0.45;
+ if(ball.live){ball.vy+=0.32;ball.x+=ball.vx;ball.y+=ball.vy;
+  if(ball.x<ball.r+8){ball.x=ball.r+8;ball.vx=Math.abs(ball.vx)*0.85;}
+  if(ball.x>W-ball.r-8){ball.x=W-ball.r-8;ball.vx=-Math.abs(ball.vx)*0.85;}
+  if(ball.y<ball.r+8){ball.y=ball.r+8;ball.vy=Math.abs(ball.vy)*0.85;}
+  if(ball.x>312&&ball.y>90){ball.x=312;}
+  for(const b of bumpers){const d=Math.hypot(ball.x-b.x,ball.y-b.y);if(d<ball.r+b.r){const nx=(ball.x-b.x)/d,ny=(ball.y-b.y)/d;ball.x=b.x+nx*(ball.r+b.r);ball.y=b.y+ny*(ball.r+b.r);ball.vx=nx*7;ball.vy=ny*7;score+=b.v;b.flash=8;upd();}}
+  segHit(ball,flipper(120,478,lf,62)); segHit(ball,flipper(240,478,rf,62));
+  if(ball.y>H+20){balls--;upd();if(balls>0)newBall();else{ball.live=false;if(score>best){best=score;localStorage.setItem('dp-best',best);document.getElementById('best').textContent=best;}}}
+ }
+ draw();requestAnimationFrame(step);
+}
+function draw(){x.clearRect(0,0,W,H);
+ x.strokeStyle='#4f6bff';x.lineWidth=3;x.beginPath();x.moveTo(312,60);x.lineTo(312,500);x.stroke();
+ for(const b of bumpers){x.beginPath();x.arc(b.x,b.y,b.r+(b.flash?3:0),0,7);x.fillStyle=b.flash?'#fff':b.c;x.fill();x.fillStyle='#111';x.font='bold 12px system-ui';x.textAlign='center';x.fillText(b.v,b.x,b.y+4);if(b.flash)b.flash--;}
+ x.strokeStyle='#fff';x.lineWidth=10;x.lineCap='round';
+ let s=flipper(120,478,lf,62);x.beginPath();x.moveTo(s.x1,s.y1);x.lineTo(s.x2,s.y2);x.stroke();
+ s=flipper(240,478,rf,62);x.beginPath();x.moveTo(s.x1,s.y1);x.lineTo(s.x2,s.y2);x.stroke();
+ x.beginPath();x.arc(ball.x,ball.y,ball.r,0,7);x.fillStyle='#e8ecff';x.fill();x.strokeStyle='#9fb4ff';x.lineWidth=2;x.stroke();
+ if(balls<=0){x.fillStyle='#fff';x.font='bold 22px system-ui';x.textAlign='center';x.fillText('GAME OVER',180,260);x.font='15px system-ui';x.fillText('Press Reset to play again',180,286);}
+}
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '){e.preventDefault();launch();}});
+addEventListener('keyup',e=>keys[e.key]=false);
+cv.addEventListener('touchstart',e=>{const r=cv.getBoundingClientRect(),t=e.touches[0];if(t.clientX-r.left<r.width/2)keys.ArrowLeft=true;else keys.ArrowRight=true;},{passive:true});
+cv.addEventListener('touchend',()=>{keys.ArrowLeft=keys.ArrowRight=false;});
+document.getElementById('launch').onclick=launch;
+document.getElementById('reset').onclick=()=>{score=0;balls=3;upd();newBall();};
+newBall();upd();step();
+</script></body></html>
